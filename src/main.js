@@ -890,6 +890,8 @@ function drawSignalWall(time = 0) {
 
 renderDashboard();
 renderFindings([]);
+renderHeaderAudit("");
+renderPlaybooks();
 requestAnimationFrame(drawSignalWall);
 
 const modelCanvas = $("#modelCanvas");
@@ -1016,6 +1018,63 @@ function ringPart(name, major, tube, x = 0, z = 0, color = activeColor) {
   return createPart(name, geometry, new THREE.Vector3(x, tube + 1, z), color);
 }
 
+function platePart(name, width, height, depth, x = 0, z = 0, color = activeColor) {
+  return createPart(name, plateWithHolesGeometry(width, depth, height), new THREE.Vector3(x, 0, z), color);
+}
+
+function labelBars(x = 0, z = 0, color = "ivory") {
+  boxPart("Label base", 54, 2.6, 14, x, z, color);
+  const bars = [-18, -11, -5, 4, 12, 19];
+  bars.forEach((barX, index) => {
+    boxPart(`Raised code ${index + 1}`, index % 2 ? 2 : 3.4, 2.2, 10, x + barX, z, "graphite");
+  });
+}
+
+function plateWithHolesGeometry(width, depth, height) {
+  const w = width / 2;
+  const d = depth / 2;
+  const radius = Math.min(width, depth) > 46 ? 4 : 2.8;
+  const insetX = Math.max(10, Math.min(18, width * 0.18));
+  const insetZ = Math.max(6, Math.min(14, depth * 0.22));
+  const shape = new THREE.Shape();
+  shape.moveTo(-w, -d);
+  shape.lineTo(w, -d);
+  shape.lineTo(w, d);
+  shape.lineTo(-w, d);
+  shape.lineTo(-w, -d);
+
+  const holeCenters =
+    depth > 28
+      ? [
+          [-w + insetX, -d + insetZ],
+          [w - insetX, -d + insetZ],
+          [-w + insetX, d - insetZ],
+          [w - insetX, d - insetZ],
+        ]
+      : [
+          [-w + insetX, 0],
+          [w - insetX, 0],
+        ];
+
+  holeCenters.forEach(([holeX, holeZ]) => {
+    const hole = new THREE.Path();
+    hole.absarc(holeX, holeZ, radius, 0, Math.PI * 2, false);
+    shape.holes.push(hole);
+  });
+
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: Math.min(0.8, height * 0.18),
+    bevelSize: Math.min(0.8, height * 0.18),
+    bevelSegments: 2,
+    curveSegments: 32,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function wedgeGeometry(width, height, depth) {
   const w = width / 2;
   const d = depth / 2;
@@ -1039,12 +1098,12 @@ function wedgeGeometry(width, height, depth) {
 function loadTemplate(template) {
   clearModelParts();
   if (template === "badge") {
-    boxPart("Badge face", 62, 3, 38, 0, 0, "graphite");
+    platePart("Badge face", 62, 3, 38, 0, 0, "graphite");
     ringPart("Key ring", 8, 2, -22, -24, "copper");
-    boxPart("Raised nameplate", 38, 2, 8, 6, 0, "ivory");
+    labelBars(7, 0, "ivory");
   }
   if (template === "sensor") {
-    boxPart("Sensor base", 70, 4, 48, 0, 0, "graphite");
+    platePart("Sensor base with holes", 70, 4, 48, 0, 0, "graphite");
     cylinderPart("Left standoff", 5, 12, -22, -12, "safety");
     cylinderPart("Right standoff", 5, 12, 22, -12, "safety");
     boxPart("Cable keeper", 44, 6, 8, 0, 20, "copper");
@@ -1058,6 +1117,19 @@ function loadTemplate(template) {
     cylinderPart("Seal disk", 24, 4, 0, 0, "copper");
     ringPart("Pull ring", 13, 2, 0, -22, "safety");
     boxPart("Serial plate", 34, 2, 8, 0, 8, "ivory");
+  }
+  if (template === "cable") {
+    platePart("Cable tag body", 82, 3, 18, 0, 0, "safety");
+    boxPart("Write-on rail", 46, 2.4, 8, 0, 0, "ivory");
+    ringPart("Zip tie eyelet", 7, 1.8, -33, 0, "copper");
+    ringPart("Zip tie eyelet", 7, 1.8, 33, 0, "copper");
+  }
+  if (template === "plate") {
+    platePart("Wall plate with holes", 96, 5, 64, 0, 0, "graphite");
+    boxPart("Raised device shelf", 58, 7, 28, 0, -4, "copper");
+    cylinderPart("Left alignment post", 4, 9, -24, 18, "safety");
+    cylinderPart("Right alignment post", 4, 9, 24, 18, "safety");
+    labelBars(0, -24, "ivory");
   }
   selectPart(parts[0]?.id ?? null);
   recordEvidence(`Print studio loaded ${template} template.`);
@@ -1148,6 +1220,112 @@ function renderParts() {
 function updateModelStats() {
   const triangles = collectTriangles().length;
   $("#modelStats").textContent = `${parts.length} part${parts.length === 1 ? "" : "s"} / ${triangles} tris`;
+  renderModelHealth(triangles);
+}
+
+function modelBounds() {
+  if (!parts.length) return null;
+  const bounds = new THREE.Box3();
+  parts.forEach((part) => {
+    part.mesh.updateWorldMatrix(true, false);
+    const partBounds = new THREE.Box3().setFromObject(part.mesh);
+    bounds.union(partBounds);
+  });
+  const size = new THREE.Vector3();
+  bounds.getSize(size);
+  return { bounds, size };
+}
+
+function modelHealthChecks(triangles = collectTriangles().length) {
+  const model = modelBounds();
+  if (!model) {
+    return [
+      { state: "fail", label: "No geometry", detail: "Add a template or primitive before export." },
+      { state: "warn", label: "No manifest", detail: "Model metadata will export after parts exist." },
+    ];
+  }
+  const minPartWall = Math.min(
+    ...parts.map((part) => {
+      const width = part.baseSize.width * part.mesh.scale.x;
+      const height = part.baseSize.height * part.mesh.scale.y;
+      const depth = part.baseSize.depth * part.mesh.scale.z;
+      return Math.min(width, height, depth);
+    }),
+  );
+  const fitsBench = model.size.x <= 180 && model.size.z <= 140;
+  const onBed = model.bounds.min.y >= -0.02;
+  const triangleState = triangles > 120000 ? "warn" : "ok";
+  return [
+    {
+      state: fitsBench ? "ok" : "warn",
+      label: "Bed footprint",
+      detail: `${Math.round(model.size.x)} x ${Math.round(model.size.z)} mm on the bench.`,
+    },
+    {
+      state: minPartWall >= 1.2 ? "ok" : "warn",
+      label: "Thin detail",
+      detail: `${formatNumber(minPartWall)} mm smallest exported dimension.`,
+    },
+    {
+      state: onBed ? "ok" : "fail",
+      label: "Build plate",
+      detail: onBed ? "All parts sit above the print bed." : "A part dips below the print bed.",
+    },
+    {
+      state: triangleState,
+      label: "Mesh weight",
+      detail: `${triangles} triangles before export.`,
+    },
+  ];
+}
+
+function renderModelHealth(triangles) {
+  if (!$("#modelHealth")) return;
+  $("#modelHealth").innerHTML = modelHealthChecks(triangles)
+    .map(
+      (check) => `
+      <article class="health-item">
+        <span class="health-light ${check.state === "ok" ? "" : check.state}">${check.state === "ok" ? "OK" : "!"}</span>
+        <div>
+          <div class="health-title">${check.label}</div>
+          <div class="health-meta">${check.detail}</div>
+        </div>
+      </article>
+    `,
+    )
+    .join("");
+}
+
+function modelManifest() {
+  const triangles = collectTriangles().length;
+  const model = modelBounds();
+  return {
+    generatedAt: new Date().toISOString(),
+    units: "millimeter",
+    dimensions: model
+      ? {
+          width: formatNumber(model.size.x),
+          height: formatNumber(model.size.y),
+          depth: formatNumber(model.size.z),
+        }
+      : null,
+    triangleCount: triangles,
+    checks: modelHealthChecks(triangles),
+    parts: parts.map((part) => ({
+      name: part.name,
+      color: part.color,
+      dimensions: {
+        width: formatNumber(part.baseSize.width * part.mesh.scale.x),
+        height: formatNumber(part.baseSize.height * part.mesh.scale.y),
+        depth: formatNumber(part.baseSize.depth * part.mesh.scale.z),
+      },
+      position: {
+        x: formatNumber(part.mesh.position.x),
+        y: formatNumber(part.mesh.position.y),
+        z: formatNumber(part.mesh.position.z),
+      },
+    })),
+  };
 }
 
 function resizeModelRenderer() {
@@ -1196,6 +1374,8 @@ $$("[data-primitive]").forEach((button) => {
     if (button.dataset.primitive === "cylinder") cylinderPart("Cylinder part", 12, 12, offset, 0);
     if (button.dataset.primitive === "cone") conePart("Cone part", 12, 24, offset, 0);
     if (button.dataset.primitive === "ring") ringPart("Ring part", 13, 2.5, offset, 0);
+    if (button.dataset.primitive === "plate") platePart("Hole plate", 54, 4, 34, offset, 0);
+    if (button.dataset.primitive === "label") labelBars(offset, 0);
     recordEvidence(`Print studio added ${button.dataset.primitive} primitive.`);
   });
 });
@@ -1248,6 +1428,10 @@ $("#clearModel").addEventListener("click", clearModelParts);
 $("#resetCamera").addEventListener("click", resetCamera);
 $("#exportStl").addEventListener("click", exportStl);
 $("#export3mf").addEventListener("click", export3mf);
+$("#exportManifest").addEventListener("click", () => {
+  downloadText("lockforge-model-manifest.json", JSON.stringify(modelManifest(), null, 2), "application/json");
+  recordEvidence("Printable model manifest exported.");
+});
 
 window.addEventListener("resize", resizeModelRenderer);
 
