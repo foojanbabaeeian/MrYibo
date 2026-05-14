@@ -1,0 +1,9 @@
+{
+  "name": "mryibo-security-workbench",
+  "version": "1.0.0",
+  "description": "A human-operated security console with a 3D printable model studio.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js"
+  }
+}

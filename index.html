@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Lockforge is a human-operated security workbench with a printable 3D model studio."
+    />
+    <title>Lockforge Security Workbench</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="rail" aria-label="Primary navigation">
+        <a class="brand" href="#security" aria-label="Lockforge home">
+          <span class="brand-mark">LF</span>
+          <span>
+            <strong>Lockforge</strong>
+            <small>Security Workbench</small>
+          </span>
+        </a>
+
+        <nav class="rail-nav">
+          <button class="nav-button is-active" type="button" data-view="security">
+            <span class="nav-icon">01</span>
+            Command
+          </button>
+          <button class="nav-button" type="button" data-view="scanner">
+            <span class="nav-icon">02</span>
+            Scanner
+          </button>
+          <button class="nav-button" type="button" data-view="studio">
+            <span class="nav-icon">03</span>
+            Print Studio
+          </button>
+          <button class="nav-button" type="button" data-view="review">
+            <span class="nav-icon">04</span>
+            Review
+          </button>
+          <button class="nav-button" type="button" data-view="playbooks">
+            <span class="nav-icon">05</span>
+            Playbooks
+          </button>
+          <button class="nav-button" type="button" data-view="roadmap">
+            <span class="nav-icon">06</span>
+            Roadmap
+          </button>
+        </nav>
+
+        <div class="rail-note">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Local-first workspace
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Human-operated defense platform</p>
+            <h1>Security command, evidence, and print-ready hardware in one place.</h1>
+          </div>
+          <div class="topbar-actions">
+            <div class="risk-pill" aria-live="polite">
+              <span>Risk</span>
+              <strong id="topRisk">64</strong>
+            </div>
+            <button class="icon-button" id="downloadReport" type="button" title="Export evidence report">
+              <span aria-hidden="true">DL</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="view is-active" id="security" aria-labelledby="securityTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Command desk</p>
+              <h2 id="securityTitle">Live posture</h2>
+            </div>
+            <div class="mode-switch" role="group" aria-label="Incident queue filter">
+              <button class="mode-button is-active" type="button" data-filter="all">All</button>
+              <button class="mode-button" type="button" data-filter="critical">Critical</button>
+              <button class="mode-button" type="button" data-filter="open">Open</button>
+            </div>
+          </div>
+
+          <div class="status-grid" id="statusGrid"></div>
+
+          <div class="command-grid">
+            <section class="panel signal-panel" aria-labelledby="signalTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Edge traffic</p>
+                  <h3 id="signalTitle">Signal wall</h3>
+                </div>
+                <span class="panel-badge">48 hosts</span>
+              </div>
+              <canvas id="signalCanvas" width="900" height="420" aria-label="Animated edge traffic map"></canvas>
+            </section>
+
+            <section class="panel" aria-labelledby="controlsTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Control stack</p>
+                  <h3 id="controlsTitle">Security layers</h3>
+                </div>
+                <span class="panel-badge" id="enabledCount">0 active</span>
+              </div>
+              <div class="control-list" id="controlList"></div>
+            </section>
+
+            <section class="panel incident-panel" aria-labelledby="incidentsTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Response queue</p>
+                  <h3 id="incidentsTitle">Incidents</h3>
+                </div>
+                <span class="panel-badge" id="incidentCount">0 open</span>
+              </div>
+              <div class="incident-list" id="incidentList"></div>
+            </section>
+
+            <section class="panel asset-panel" aria-labelledby="assetsTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Asset ledger</p>
+                  <h3 id="assetsTitle">Exposure</h3>
+                </div>
+                <span class="panel-badge">Owned</span>
+              </div>
+              <div class="asset-list" id="assetList"></div>
+            </section>
+
+            <section class="panel evidence-panel" aria-labelledby="evidenceTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Audit trail</p>
+                  <h3 id="evidenceTitle">Evidence</h3>
+                </div>
+                <button class="small-button" id="addDrill" type="button">Run drill</button>
+              </div>
+              <ol class="evidence-list" id="evidenceList"></ol>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="scanner" aria-labelledby="scannerTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Local utility</p>
+              <h2 id="scannerTitle">Secret scanner</h2>
+            </div>
+            <div class="toolbar">
+              <button class="small-button" type="button" id="loadSample">Load sample</button>
+              <button class="small-button" type="button" id="scanSecrets">Scan</button>
+              <button class="small-button" type="button" id="redactSecrets">Redact</button>
+              <button class="small-button" type="button" id="exportSanitized">Export clean</button>
+              <button class="icon-button" type="button" id="clearSecrets" title="Clear scanner">
+                <span aria-hidden="true">X</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="scanner-layout">
+            <section class="panel scanner-input-panel" aria-label="Scanner input">
+              <textarea
+                id="secretInput"
+                spellcheck="false"
+                placeholder="Paste environment files, request headers, build logs, or copied terminal output."
+              ></textarea>
+            </section>
+
+            <section class="panel scanner-results-panel" aria-labelledby="scanResultsTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Findings</p>
+                  <h3 id="scanResultsTitle">Scan results</h3>
+                </div>
+                <span class="panel-badge" id="findingCount">0 found</span>
+              </div>
+              <div class="scan-score">
+                <span>Leak score</span>
+                <strong id="leakScore">0</strong>
+              </div>
+              <div class="header-audit" id="headerAudit"></div>
+              <div class="finding-list" id="findingList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="review" aria-labelledby="reviewTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Identity and privilege</p>
+              <h2 id="reviewTitle">Access review</h2>
+            </div>
+            <div class="toolbar">
+              <button class="small-button" type="button" id="reviewHighRisk">Flag high risk</button>
+              <button class="small-button" type="button" id="exportAccessReview">Export review</button>
+            </div>
+          </div>
+
+          <div class="review-layout">
+            <section class="panel review-summary-panel" aria-labelledby="reviewSummaryTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Standing access</p>
+                  <h3 id="reviewSummaryTitle">Privilege pressure</h3>
+                </div>
+                <span class="panel-badge" id="reviewOpenCount">0 pending</span>
+              </div>
+              <div class="review-score">
+                <span>Review score</span>
+                <strong id="reviewScore">0</strong>
+              </div>
+              <div class="permission-grid" id="permissionGrid"></div>
+            </section>
+
+            <section class="panel principal-panel" aria-labelledby="principalTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Principals</p>
+                  <h3 id="principalTitle">People and service accounts</h3>
+                </div>
+                <span class="panel-badge">Quarterly</span>
+              </div>
+              <div class="principal-list" id="principalList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="playbooks" aria-labelledby="playbooksTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Response operations</p>
+              <h2 id="playbooksTitle">Playbook bench</h2>
+            </div>
+            <div class="toolbar">
+              <button class="small-button" type="button" id="startPlaybookTimer">Start timer</button>
+              <button class="small-button" type="button" id="exportPlaybook">Export runbook</button>
+            </div>
+          </div>
+
+          <div class="playbook-layout">
+            <section class="panel playbook-list-panel" aria-labelledby="playbookListTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Runbooks</p>
+                  <h3 id="playbookListTitle">Choose a scenario</h3>
+                </div>
+                <span class="panel-badge" id="playbookCount">0 ready</span>
+              </div>
+              <div class="playbook-card-list" id="playbookCardList"></div>
+            </section>
+
+            <section class="panel playbook-detail-panel" aria-labelledby="playbookDetailTitle">
+              <div class="panel-header">
+                <div>
+                  <p class="eyebrow">Live drill</p>
+                  <h3 id="playbookDetailTitle">No playbook selected</h3>
+                </div>
+                <span class="timer-badge" id="playbookTimer">00:00</span>
+              </div>
+              <div class="playbook-meta" id="playbookMeta"></div>
+              <div class="step-list" id="stepList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view studio-view" id="studio" aria-labelledby="studioTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Fabrication bench</p>
+              <h2 id="studioTitle">Printable security models</h2>
+            </div>
+            <div class="toolbar">
+              <button class="small-button" type="button" id="exportStl">Export STL</button>
+              <button class="small-button" type="button" id="export3mf">Export 3MF</button>
+              <button class="icon-button" type="button" id="resetCamera" title="Reset camera">
+                <span aria-hidden="true">RV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="studio-layout">
+            <section class="model-stage" aria-label="3D model preview">
+              <canvas id="modelCanvas"></canvas>
+              <div class="canvas-hud">
+                <span id="selectedPartLabel">No part selected</span>
+                <strong id="modelStats">0 parts</strong>
+              </div>
+            </section>
+
+            <aside class="maker-panel" aria-label="Model controls">
+              <div class="tool-section">
+                <div class="tool-heading">
+                  <span>Templates</span>
+                </div>
+                <div class="button-grid">
+                  <button type="button" data-template="badge">Badge blank</button>
+                  <button type="button" data-template="sensor">Sensor mount</button>
+                  <button type="button" data-template="camera">Camera wedge</button>
+                  <button type="button" data-template="seal">Tamper seal</button>
+                  <button type="button" data-template="cable">Cable tag</button>
+                  <button type="button" data-template="plate">Wall plate</button>
+                </div>
+              </div>
+
+              <div class="tool-section">
+                <div class="tool-heading">
+                  <span>Add part</span>
+                </div>
+                <div class="button-grid compact">
+                  <button type="button" data-primitive="box">Box</button>
+                  <button type="button" data-primitive="cylinder">Cylinder</button>
+                  <button type="button" data-primitive="cone">Cone</button>
+                  <button type="button" data-primitive="ring">Ring</button>
+                  <button type="button" data-primitive="plate">Plate</button>
+                  <button type="button" data-primitive="label">Label</button>
+                </div>
+              </div>
+
+              <div class="tool-section">
+                <div class="tool-heading">
+                  <span>Dimensions</span>
+                  <small>mm</small>
+                </div>
+                <label class="range-row">
+                  <span>Width</span>
+                  <input id="partWidth" type="range" min="4" max="120" value="42" />
+                  <output id="partWidthValue">42</output>
+                </label>
+                <label class="range-row">
+                  <span>Height</span>
+                  <input id="partHeight" type="range" min="1" max="60" value="4" />
+                  <output id="partHeightValue">4</output>
+                </label>
+                <label class="range-row">
+                  <span>Depth</span>
+                  <input id="partDepth" type="range" min="4" max="120" value="26" />
+                  <output id="partDepthValue">26</output>
+                </label>
+              </div>
+
+              <div class="tool-section">
+                <div class="tool-heading">
+                  <span>Model health</span>
+                  <button class="text-button" type="button" id="exportManifest">Manifest</button>
+                </div>
+                <div class="health-list" id="modelHealth"></div>
+              </div>
+
+              <div class="tool-section">
+                <div class="tool-heading">
+                  <span>Move</span>
+                  <button class="text-button" type="button" id="deletePart">Delete</button>
+                </div>
+                <div class="nudge-grid">
+                  <button type="button" data-nudge="z:-2">Up</button>
+                  <button type="button" data-nudge="x:-2">Left</button>
+                  <button type="button" data-nudge="x:2">Right</button>
+                  <button type="button" data-nudge="z:2">Down</button>
+                </div>
+                <div class="swatches" aria-label="Material color">
+                  <button class="swatch is-active" type="button" data-color="graphite" title="Graphite"></button>
+                  <button class="swatch copper" type="button" data-color="copper" title="Copper"></button>
+                  <button class="swatch safety" type="button" data-color="safety" title="Safety green"></button>
+                  <button class="swatch ivory" type="button" data-color="ivory" title="Ivory"></button>
+                </div>
+              </div>
+
+              <div class="tool-section parts-section">
+                <div class="tool-heading">
+                  <span>Parts</span>
+                  <button class="text-button" type="button" id="clearModel">Clear</button>
+                </div>
+                <div class="parts-list" id="partsList"></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="roadmap" aria-labelledby="roadmapTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Build plan</p>
+              <h2 id="roadmapTitle">Make it stronger</h2>
+            </div>
+          </div>
+
+          <div class="roadmap-grid">
+            <article class="roadmap-column">
+              <span class="roadmap-kicker">Next</span>
+              <h3>Ship the first secure beta</h3>
+              <ul>
+                <li>WebAuthn passkeys with recovery-code ceremonies.</li>
+                <li>Org roles, approval gates, and break-glass accounts.</li>
+                <li>Encrypted local drafts before report export.</li>
+                <li>Evidence report signing with detached checksums.</li>
+              </ul>
+            </article>
+
+            <article class="roadmap-column">
+              <span class="roadmap-kicker">Second pass</span>
+              <h3>Make security work faster</h3>
+              <ul>
+                <li>Asset import from CSV, MDM exports, and cloud inventory.</li>
+                <li>Playbook timers, ownership handoff, and drill scoring.</li>
+                <li>Dependency risk board with SBOM and license review.</li>
+                <li>Honeytoken registry with rotation reminders.</li>
+              </ul>
+            </article>
+
+            <article class="roadmap-column">
+              <span class="roadmap-kicker">Maker lab</span>
+              <h3>Improve printable hardware</h3>
+              <ul>
+                <li>Manifold checks before STL and 3MF export.</li>
+                <li>Embossed labels, screw-hole cutters, and snap tabs.</li>
+                <li>Slicer presets for PLA, PETG, ABS, and resin prints.</li>
+                <li>Versioned model library for badges, mounts, seals, and cable tags.</li>
+              </ul>
+            </article>
+
+            <article class="roadmap-column">
+              <span class="roadmap-kicker">Hard mode</span>
+              <h3>Enterprise-grade controls</h3>
+              <ul>
+                <li>Policy-as-code exports for Git review.</li>
+                <li>Tenant isolation tests with reproducible fixtures.</li>
+                <li>Append-only audit storage and retention policies.</li>
+                <li>Offline incident kit for travel and field response.</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
